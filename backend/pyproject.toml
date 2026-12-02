@@ -51,22 +51,12 @@ dev = [
     # tests/unit/crud/test_np_nan.py が直接 import する。
     # 以前は analyze グループの matplotlib 経由で入っていたが、明示的に宣言する
     "numpy>=2.5.4",
-    "pyrefly>=1.4.1",
     "pytest-xdist>=3.8.0",
 ]
 analyze = [
     "jupyter>=1.1.1",
     "matplotlib>=3.11.2",
 ]
-
-[tool.pyrefly.errors]
-unannotated-return = "error"
-no-any-return = "error"
-redundant-cast = "warn"
-implicit-any = "error"
-method-assign = "error"
-redefinition = "ignore"
-implicit-any-parameter = "error"
 
 [build-system]
 requires = ["hatchling"]
@@ -96,6 +86,13 @@ packages = ["src"]
 # 暗黙のデフォルトに任せると ruff を上げるたびに指摘が増減するため、
 # このリポジトリで意図的に許容している書き方をここに明示しておく。
 # ------------------------------------------------------------------------------
+[tool.ruff.lint]
+# pyrefly で error にしていた unannotated-return / implicit-any-parameter は ty に同じ
+# ルールが無いので、ruff の ANN で引き継ぐ。明示的な Any（ANN401）は pyrefly でも許していた。
+# 対象は ty と同じく src だけ（tests / alembic は下の per-file-ignores で外す）
+extend-select = ["ANN"]
+ignore = ["ANN401"]
+
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI は Depends() / File() / Body() / Security() を引数のデフォルト値に置くのが
 # 公式の書き方。B008 の指摘どおりに直すと DI が壊れるので対象から外す。
@@ -130,6 +127,9 @@ extend-immutable-calls = [
 # (4) テスト内の同期ファイル I/O。実行時間に影響しないため許容する。
 "tests/helpers/test_aws.py" = ["ASYNC230", "DTZ005"]
 "tests/helpers/test_files.py" = ["ASYNC230"]
+# (5) 型注釈の必須化（ANN）は src だけ。tests / alembic は ty の対象でもない
+"tests/**" = ["ANN"]
+"alembic/**" = ["ANN"]
 
 [tool.poe.tasks]
 hello = "echo 'hello, poe!'"
@@ -138,28 +138,30 @@ hello = "echo 'hello, poe!'"
 test = { shell = "bash scripts/test.sh" }
 # import の並べ替え(I)も整形も ruff が持っているので、black / isort は使わない。
 # 併用すると同じ行を互いに書き換え合って poe lint のたびに差分が出る。
-lint = { sequence = ["lint:ruff", "lint:format", "lint:pyrefly", "lint:ty" ] }
+lint = { sequence = ["lint:ruff", "lint:format", "lint:ty" ] }
 "lint:ruff" = "ruff check . --fix"
 "lint:format" = "ruff format ."
-"lint:pyrefly" = "pyrefly check"  # 対象は [tool.pyrefly] の project-includes（src のみ・tests は見ない）
-"lint:ty" = "ty check src"
+"lint:ty" = "ty check"  # 対象は [tool.ty.src] の include（src のみ・tests は見ない）
 
 # ruff check / ruff format / ty をまとめて実行する
 check = { sequence = ["check:ruff", "check:format", "check:ty"] }
 "check:ruff" = "ruff check . --fix"
 "check:format" = "ruff format ."
-"check:ty" = "ty check src"
+"check:ty" = "ty check"
 
 start = "uvicorn src.main:app --host 0.0.0.0 --reload"
 production = "uvicorn src.main:app --workers 4"
 pre-start = "python -m src.backend_pre_start"
 
 
-[tool.pyrefly]
-# 型チェックは pyrefly（mypy から移行）と ty の 2 本立て。
-# preset / 各設定は `pyrefly init` が旧 [tool.mypy] の設定から引き継いだもの（legacy = mypy に近い挙動）
-project-includes = ["src"]
-preset = "legacy"
-ignore-missing-imports = ["*"]
-check-unannotated-defs = true
-infer-return-types = "never"
+[tool.ty]
+# 型チェックは ty に一本化した（mypy → pyrefly + ty の 2 本立て → ty）。
+# tests には SQLModel の型付けの都合による指摘が 100 件ほど残っていて、
+# 直すとテストの読みやすさが落ちるので対象にしていない
+[tool.ty.src]
+include = ["src"]
+
+[tool.ty.rules]
+# pyrefly で warn にしていたもの。不要になった cast / ignore コメントは消す
+redundant-cast = "warn"
+unused-ignore-comment = "warn"

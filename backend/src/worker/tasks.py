@@ -7,6 +7,7 @@ fork 後のプロセスで初めて作るように遅延生成する（fork 前�
 from collections.abc import Callable
 from functools import cache
 
+from celery import Task
 from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session
 from sqlmodel import col
@@ -33,7 +34,7 @@ engine_factory: Callable[[], Engine] = _default_engine
     retry_backoff=True,
     max_retries=3,
 )
-def create_user_profile(self, user_id: int) -> int:  # type: ignore[no-untyped-def]
+def create_user_profile(self: Task, user_id: int) -> int:
     """ユーザーのプロフィールを作る。既にあれば作らずにその ID を返す（再配送されても二重にならない）"""
     with Session(engine_factory()) as session:
         profile = session.scalars(

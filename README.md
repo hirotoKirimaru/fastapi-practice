@@ -88,7 +88,7 @@ CI（`.github/workflows/ci.yml`）は arm64 の runner（`ubuntu-26.04-arm`）�
 | ジョブ | 内容 |
 |---|---|
 | `test` | マイグレーション → `alembic check` → `scripts/test.sh`（並列で全テスト、失敗したら直列・DEBUG で再実行。遅いテスト上位 10 件を毎回出す） |
-| `lint` | `ruff check` / `ruff format --check` / `pyrefly check` / `ty check src` |
+| `lint` | `ruff check` / `ruff format --check` / `ty check` |
 | `frontend` | `npm install` → `npm run build` |
 | `build` | dev_runtime イメージを arm64 でビルドして push（`uv.lock` が変わったときだけ） |
 | `build-images` | `prod` / `worker` イメージがビルドできることの確認（push しない） |
