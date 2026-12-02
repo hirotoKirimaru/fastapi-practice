@@ -1,11 +1,13 @@
 import pytest
 from sqlalchemy import Select, select
 from sqlalchemy.orm import joinedload
+from sqlmodel import col
 
-import src.crud
+import src.crud.task
 from src.models.post import Post
 from src.models.task import Done, Task
 from src.models.user import User
+from tests.helpers.orm import rel
 
 
 class TestTask:
@@ -18,6 +20,7 @@ class TestTask:
 
             await db.commit()
             await db.refresh(task1)
+            assert task1.id is not None
             task1_id = task1.id
 
             # WHEN
@@ -38,6 +41,8 @@ class TestTask:
             await db.commit()
             await db.refresh(task1)
             await db.refresh(task2)
+            assert task1.id is not None
+            assert task2.id is not None
             task1_id, task2_id = task1.id, task2.id
 
             # WHEN
@@ -60,6 +65,7 @@ class TestTask:
             await db.commit()
             await db.refresh(task1)
             # 次の commit で task1 は期限切れになり、属性を読むと同期の文脈で DB へ行ってしまうので退避
+            assert task1.id is not None
             task1_id = task1.id
 
             done1 = Done(id=task1_id)
@@ -86,6 +92,8 @@ class TestTask:
             await db.commit()
             await db.refresh(task1)
             await db.refresh(task2)
+            assert task1.id is not None
+            assert task2.id is not None
             task1_id, task2_id = task1.id, task2.id
 
             done1 = Done(id=task1_id)
@@ -119,12 +127,13 @@ class TestTask:
                     db.add(task1)
                     await db.flush()
 
-                    query: Select = select(Task).options(joinedload(Task.done))
+                    query: Select = select(Task).options(joinedload(rel(Task.done)))
                     _ = (await db.execute(query)).scalars().all()
 
                     # この時点ではインスタンスは紐づけがない
                     assert task1.done is None
 
+                    assert task1.id is not None
                     done1 = Done(id=task1.id)
                     db.add(done1)
                     await db.flush()
@@ -145,6 +154,7 @@ class TestTask:
                     task1 = Task(title="ダミー1")
                     db.add(task1)
                     await db.flush()
+                    assert task1.id is not None
                     done1 = Done(id=task1.id)
                     db.add(done1)
                     await db.flush()
@@ -153,7 +163,7 @@ class TestTask:
                     # と思っていたが、1:1の関係があると、flushの時点でマッピングしにいくらしい
                     assert task1.done == done1
 
-                    query: Select = select(Task).options(joinedload(Task.done))
+                    query: Select = select(Task).options(joinedload(rel(Task.done)))
                     # actual = (await db.execute(query)).scalars().all()
                     #
                     # # 検索したのでインスタンスがマッピングされた
@@ -196,11 +206,12 @@ class TestTask:
             class TestOneToMany:
                 async def test_add_and_expunge(self, db):
                     # ユーザーを作成
-                    user = User(name="テストユーザー")
+                    user = User(name="テストユーザー", email="test@example.com")
                     db.add(user)
                     await db.flush()
 
                     # 投稿を作成
+                    assert user.id is not None
                     post1 = Post(title="投稿1", user_id=user.id)
                     post2 = Post(title="投稿2", user_id=user.id)
                     db.add_all([post1, post2])
@@ -226,8 +237,8 @@ class TestTask:
                     # 再検索（joinedloadを使用）
                     query = (
                         select(User)
-                        .options(joinedload(User.posts))
-                        .where(User.id == user.id)
+                        .options(joinedload(rel(User.posts)))
+                        .where(col(User.id) == user.id)
                     )
                     result = await db.execute(query)
                     refreshed_user = result.scalars().first()
@@ -238,10 +249,11 @@ class TestTask:
 
                 async def test_delete_and_expunge(self, db):
                     # ユーザーと投稿を作成
-                    user = User(name="テストユーザー")
+                    user = User(name="テストユーザー", email="test@example.com")
                     db.add(user)
                     await db.flush()
 
+                    assert user.id is not None
                     post1 = Post(title="投稿1", user_id=user.id)
                     post2 = Post(title="投稿2", user_id=user.id)
                     db.add_all([post1, post2])

@@ -1,8 +1,10 @@
-from sqlalchemy import delete, select, text
+from sqlalchemy import Select, delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
+from sqlmodel import col
 
 from src.models.task import Done, Task
+from tests.helpers.orm import rel
 
 
 class TestTaskCascade:
@@ -32,12 +34,12 @@ class TestTaskCascade:
         print("XXXXXX")
 
         # THEN
-        query: select = select(Task).options(joinedload(Task.done))
+        query: Select = select(Task).options(joinedload(rel(Task.done)))
         actual = (await db.execute(query)).scalars().all()
         assert {2, 3} == {x.id for x in actual}
 
         # THEN
-        query: select = select(Done)
+        query: Select = select(Done)
         actual = (await db.execute(query)).scalars().all()
         assert {2, 3} == {x.id for x in actual}
 
@@ -65,18 +67,18 @@ class TestTaskCascade:
         await db.commit()
 
         # WHEN
-        query = delete(Task).where(Task.id == 1)
+        query = delete(Task).where(col(Task.id) == 1)
         _ = await db.execute(query)
         await db.commit()
         print("XXXXXX")
 
         # THEN
-        query: select = select(Task).options(joinedload(Task.done))
+        query: Select = select(Task).options(joinedload(rel(Task.done)))
         actual = (await db.execute(query)).scalars().all()
         assert {2, 3} == {x.id for x in actual}
 
         # THEN
-        query: select = select(Done)
+        query: Select = select(Done)
         actual = (await db.execute(query)).scalars().all()
         assert {2, 3} == {x.id for x in actual}
 
@@ -107,11 +109,11 @@ class TestTaskCascade:
         print("XXXXXX")
 
         # THEN
-        query: select = select(Task).options(joinedload(Task.done))
+        query: Select = select(Task).options(joinedload(rel(Task.done)))
         actual = (await db.execute(query)).scalars().all()
         assert {2, 3} == {x.id for x in actual}
 
         # THEN
-        query: select = select(Done)
+        query: Select = select(Done)
         actual = (await db.execute(query)).scalars().all()
         assert {2, 3} == {x.id for x in actual}

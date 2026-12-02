@@ -1,5 +1,6 @@
 import pytest
-from sqlalchemy import and_, select
+from sqlalchemy import Select, and_, select
+from sqlmodel import col
 
 from src.models.user import User
 
@@ -15,9 +16,9 @@ class TestNoInspectionAvailable:
         db.add(user1)
         await db.commit()
 
-        query: select = select(User)
+        query: Select = select(User)
 
-        condition = and_(User.id == 1)
+        condition = and_(col(User.id) == 1)
 
         query = query.where(condition)
         actual = (await db.execute(query)).scalars().first()
@@ -36,9 +37,9 @@ class TestNoInspectionAvailable:
         copied_user = user1.__dict__
         copied_user.pop("_sa_instance_state")
 
-        query: select = select(User)
+        query: Select = select(User)
 
-        condition = and_(User.id == 1)
+        condition = and_(col(User.id) == 1)
 
         query = query.where(condition)
         actual = (await db.execute(query)).scalars().first()
