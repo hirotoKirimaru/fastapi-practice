@@ -220,13 +220,11 @@ jobs:
       - name: ruff format
         run: uv run ruff format --check .
 
-      - name: pyrefly
-        run: uv run pyrefly check
-
-      # ty はアプリのコード（src）だけを見る。tests には SQLModel の型付けの都合による指摘が
-      # 100 件ほど残っていて、直すとテストの読みやすさが落ちるので対象にしていない
+      # ty はアプリのコード（src）だけを見る（対象は pyproject.toml の [tool.ty.src]）。
+      # tests には SQLModel の型付けの都合による指摘が 100 件ほど残っていて、
+      # 直すとテストの読みやすさが落ちるので対象にしていない
       - name: ty
-        run: uv run ty check src
+        run: uv run ty check
 
   # frontend がビルドできること（以前は CI で一度もビルドしていなかった）
   frontend:

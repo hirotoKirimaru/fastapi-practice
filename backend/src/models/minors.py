@@ -10,7 +10,7 @@ class Minors:
 
     value: list[User]
 
-    def __init__(self, value: list[User]):
+    def __init__(self, value: list[User]) -> None:
         self.value = [x for x in value if x.minor]
 
     def __iter__(self) -> Iterator[User]:
