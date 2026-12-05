@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
+from sqlmodel import col
 
 from src.models.user import UserProfile
 from src.worker import tasks
@@ -29,11 +30,11 @@ def user(celery_worker: None) -> int:
 
 def _profile_count(user_id: int) -> int:
     with Session(tasks.engine_factory()) as session:
-        return session.scalar(
+        return session.scalars(
             select(func.count())
             .select_from(UserProfile)
-            .where(UserProfile.user_id == user_id)
-        )
+            .where(col(UserProfile.user_id) == user_id)
+        ).one()
 
 
 def test_task_runs_on_worker(user: int) -> None:

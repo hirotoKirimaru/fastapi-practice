@@ -6,12 +6,14 @@ from sqlalchemy.exc import MissingGreenlet, StatementError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload
 from sqlalchemy.sql import Select
+from sqlmodel import col
 
 import src.crud.user
 from src.models.organization import Organization
 
 # import logging
 from src.models.user import User
+from tests.helpers.orm import rel
 
 
 @pytest.fixture
@@ -42,9 +44,9 @@ class TestUser:
             db.add(user3)
             await db.commit()
 
-            query: select = select(User)
+            query: Select = select(User)
 
-            condition = and_(User.id == 1)
+            condition = and_(col(User.id) == 1)
 
             query = query.where(condition)
             actual = (await db.execute(query)).scalars().all()
@@ -61,11 +63,11 @@ class TestUser:
             db.add(user3)
             await db.commit()
 
-            query: select = select(User)
+            query: Select = select(User)
 
             # 最後の条件で上書き
-            condition = and_(User.id == 1)
-            condition = and_(User.organization_id == 1)
+            condition = and_(col(User.id) == 1)
+            condition = and_(col(User.organization_id) == 1)
 
             query = query.where(condition)
             actual = (await db.execute(query)).scalars().all()
@@ -86,8 +88,8 @@ class TestUser:
 
             # 条件をまとめる
             criteria = []
-            criteria.append(and_(User.id == 1))
-            criteria.append(and_(User.organization_id == 1))
+            criteria.append(and_(col(User.id) == 1))
+            criteria.append(and_(col(User.organization_id) == 1))
 
             query = query.where(*criteria)
             actual = (await db.execute(query)).scalars().all()
@@ -103,8 +105,8 @@ class TestUser:
             db.add(user1)
             await db.commit()
 
-            query: Select = select(User).where(User.id == 1)
-            result = (await db.execute(query)).scalars().first()
+            query: Select = select(User).where(col(User.id) == 1)
+            result = (await db.execute(query)).scalars().one()
             assert result.display_name == "kirimaru"
 
         async def test_soft_destroyed_name(self, db: AsyncSession):
@@ -118,8 +120,8 @@ class TestUser:
             db.add(user1)
             await db.commit()
 
-            query: Select = select(User).where(User.id == 1)
-            result = (await db.execute(query)).scalars().first()
+            query: Select = select(User).where(col(User.id) == 1)
+            result = (await db.execute(query)).scalars().one()
             assert result.display_name == "削除済ユーザ"
 
         async def test_criteria_is_db_value(self, db: AsyncSession):
@@ -133,8 +135,8 @@ class TestUser:
             db.add(user1)
             await db.commit()
 
-            query: Select = select(User).where(User.name == "kirimaru")
-            result = (await db.execute(query)).scalars().first()
+            query: Select = select(User).where(col(User.name) == "kirimaru")
+            result = (await db.execute(query)).scalars().one()
             assert result.display_name == "削除済ユーザ"
 
         async def test_cant_find_app_name(self, db: AsyncSession):
@@ -152,7 +154,7 @@ class TestUser:
             name = user1.display_name
             await db.commit()
 
-            query: Select = select(User).where(User.name == name)
+            query: Select = select(User).where(col(User.name) == name)
             result = (await db.execute(query)).scalars().first()
             assert result is None
 
@@ -163,13 +165,13 @@ class TestUser:
             db.add(user1)
             await db.commit()
 
-            query: Select = select(User).where(User.id == 1)
-            result = (await db.execute(query)).scalars().first()
+            query: Select = select(User).where(col(User.id) == 1)
+            result = (await db.execute(query)).scalars().one()
             result.name = "UPDATE_NAME"
             db.add(result)
             await db.commit()
 
-            result = (await db.execute(query)).scalars().first()
+            result = (await db.execute(query)).scalars().one()
             assert result.name == "UPDATE_NAME"
 
     class TestFindByEmail:
@@ -187,6 +189,7 @@ class TestUser:
                 #   NOTE: ilike だとこうなる
                 # WHERE lower(users.email) LIKE lower(:email_1)
                 result = await src.crud.user.find_by_email(db, email=parameter)
+                assert result is not None
                 assert result.id == user1.id
 
             async def test_parameter_lower(self, db: AsyncSession):
@@ -198,6 +201,7 @@ class TestUser:
 
                 parameter = "a@example.com"
                 result = await src.crud.user.find_by_email(db, email=parameter)
+                assert result is not None
                 assert result.id == user1.id
 
             async def test_lower_case(self, db: AsyncSession):
@@ -214,7 +218,7 @@ class TestUser:
                 query = select(User).where(
                     func.lower(User.display_email) == parameter.lower()
                 )
-                result = (await db.execute(query)).scalars().first()
+                result = (await db.execute(query)).scalars().one()
                 assert result.id == user1.id
 
 
@@ -228,8 +232,8 @@ class TestUserRelationShip:
         # User には lazy="joined" の organization2 もあり、普通に select すると組織が JOIN で
         # identity map に載ってしまい、organization の遅延ロードが DB へ行かずに済む。
         # 「遅延ロードが I/O を要する」状況を作るため、このクエリだけ全リレーションを遅延ロードにする
-        query: Select = select(User).options(lazyload("*")).where(User.id == 1)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).options(lazyload("*")).where(col(User.id) == 1)
+        result = (await db.execute(query)).scalars().one()
         # SQLAlchemy 2.1 から、遅延ロードの I/O 失敗は StatementError に
         # 包まれて送出されるようになった（2.0 では MissingGreenlet が直接出ていた）。
         # 確認したいのは「非同期コンテキスト外の遅延ロードが MissingGreenlet で
@@ -255,25 +259,27 @@ class TestUserRelationShip:
         await db.commit()
 
         query: Select = (
-            select(User).options(joinedload(User.organization)).where(User.id == 1)
+            select(User)
+            .options(joinedload(rel(User.organization)))
+            .where(col(User.id) == 1)
         )
-        result = (await db.execute(query)).scalars().first()
+        result = (await db.execute(query)).scalars().one()
         assert result.organization is not None
 
         # NOTE: 以降はSQLの確認
         # 実行時にLeft outer joinがいいか、別でID検索したほうが総合的に早いか…？
         # https://docs.sqlalchemy.org/en/20/orm/relationship_api.html#sqlalchemy.orm.relationship.params.lazy
-        query: Select = select(User).where(User.id == 2)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).where(col(User.id) == 2)
+        result = (await db.execute(query)).scalars().one()
         assert result.organization is not None
 
-        query: Select = select(User).where(User.id == 3)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).where(col(User.id) == 3)
+        result = (await db.execute(query)).scalars().one()
         assert result.organization is not None
 
         # NOTE: organization2, 3, 4 を定義していなければ、ここでエラーになる
-        query: Select = select(User).where(User.id == 100)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).where(col(User.id) == 100)
+        result = (await db.execute(query)).scalars().one()
         assert result.organization is not None
         # with pytest.raises(MissingGreenlet) as e:
         #     _ = result.organization
@@ -292,20 +298,20 @@ class TestUserRelationShip:
         db.add(organization_1)
         await db.commit()
 
-        query: Select = select(User).where(User.id == 1)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).where(col(User.id) == 1)
+        result = (await db.execute(query)).scalars().one()
         assert result.organization4 is not None
 
         # NOTE: 以降はSQLの確認
         # 実行時にLeft outer joinがいいか、別でID検索したほうが総合的に早いか…？
         # https://docs.sqlalchemy.org/en/20/orm/relationship_api.html#sqlalchemy.orm.relationship.params.lazy
         # lazy=immediateだけの方がいいかも。
-        query: Select = select(User).where(User.id == 2)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).where(col(User.id) == 2)
+        result = (await db.execute(query)).scalars().one()
         assert result.organization4 is not None
 
-        query: Select = select(User).where(User.id == 3)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).where(col(User.id) == 3)
+        result = (await db.execute(query)).scalars().one()
         assert result.organization4 is not None
 
     async def test_not_lazy_default(self, db: AsyncSession):
@@ -322,7 +328,7 @@ class TestUserRelationShip:
         db.add(organization_1)
         await db.commit()
 
-        query: Select = select(User).where(User.id == 1)
-        result = (await db.execute(query)).scalars().first()
+        query: Select = select(User).where(col(User.id) == 1)
+        result = (await db.execute(query)).scalars().one()
         assert result.organization2 is not None
         assert result.organization3 is None

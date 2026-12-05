@@ -34,9 +34,15 @@ class TestAge:
         ],
     )
     def test_one(
-        self, input_birth_day: date, expected_age: int, mocker: pytest_mock.mocker
+        self,
+        input_birth_day: date,
+        expected_age: int,
+        mocker: pytest_mock.MockerFixture,
     ):
         mocker.patch(
             "src.helper.datetime_resolver.DatetimeResolver.today", return_value=self.NOW
         )
-        assert User(birth_day=input_birth_day).age == expected_age
+        assert (
+            User(name="dummy", email="dummy@example.com", birth_day=input_birth_day).age
+            == expected_age
+        )

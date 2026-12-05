@@ -9,21 +9,27 @@ from src.models.user import User
 class TestIterator:
     NOW: date = date(2023, 11, 20)
 
-    def test_one(self, mocker: pytest_mock.mocker):
+    def test_one(self, mocker: pytest_mock.MockerFixture):
         mocker.patch(
             "src.helper.datetime_resolver.DatetimeResolver.today", return_value=self.NOW
         )
 
-        user_1 = User(birth_day=date(2006, 11, 19))
-        user_2 = User(birth_day=date(2006, 11, 20))
-        user_3 = User(birth_day=date(2005, 11, 21))
+        user_1 = User(
+            name="dummy", email="dummy@example.com", birth_day=date(2006, 11, 19)
+        )
+        user_2 = User(
+            name="dummy", email="dummy@example.com", birth_day=date(2006, 11, 20)
+        )
+        user_3 = User(
+            name="dummy", email="dummy@example.com", birth_day=date(2005, 11, 21)
+        )
         base = [
             user_1,
             user_2,
             user_3,
-            User(birth_day=date(2005, 11, 20)),
-            User(birth_day=date(2005, 11, 19)),
-            User(birth_day=date(2000, 1, 1)),
+            User(name="dummy", email="dummy@example.com", birth_day=date(2005, 11, 20)),
+            User(name="dummy", email="dummy@example.com", birth_day=date(2005, 11, 19)),
+            User(name="dummy", email="dummy@example.com", birth_day=date(2000, 1, 1)),
         ]
 
         target = Minors(base)
