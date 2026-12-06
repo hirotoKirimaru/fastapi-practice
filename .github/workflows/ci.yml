@@ -156,7 +156,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.1
         with:
           python-version: "3.15"
           enable-cache: true
@@ -205,7 +205,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.1
         with:
           python-version: "3.15"
           enable-cache: true
@@ -220,9 +220,7 @@ jobs:
       - name: ruff format
         run: uv run ruff format --check .
 
-      # ty はアプリのコード（src）だけを見る（対象は pyproject.toml の [tool.ty.src]）。
-      # tests には SQLModel の型付けの都合による指摘が 100 件ほど残っていて、
-      # 直すとテストの読みやすさが落ちるので対象にしていない
+      # ty は src と tests を見る（対象は pyproject.toml の [tool.ty.src]）
       - name: ty
         run: uv run ty check
 

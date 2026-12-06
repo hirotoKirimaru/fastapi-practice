@@ -148,7 +148,8 @@ def _wake_worker_for_shutdown() -> None:
     何も来なければ 2 秒 x 2 回待たされる。先に停止フラグを立て、メッセージを 2 通送って
     両方の受信待ちをすぐに終わらせる（フラグ自体は start_worker を抜けるときにも立てられる）
     """
-    worker_state.should_terminate = 0
+    # Celery の state.should_terminate は注釈なしの `= None` で宣言されていて、型の上では None 固定に見える
+    worker_state.should_terminate = 0  # ty: ignore[invalid-assignment]
     for _ in range(2):
         _wakeup.delay()
 

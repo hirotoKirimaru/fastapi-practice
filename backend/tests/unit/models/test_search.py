@@ -58,9 +58,9 @@ class User:
         self.birthday = birthday
 
     user_id: str
-    email: str
-    name: str
-    birthday: datetime
+    email: str | None
+    name: str | None
+    birthday: datetime.datetime | None
 
 
 @pytest.mark.skipif(skip, reason="ちょっと重いからスキップさせる")

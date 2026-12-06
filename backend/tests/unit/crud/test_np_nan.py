@@ -1,6 +1,7 @@
 import numpy as np
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col
 
 from src.models.user import User
 
@@ -10,7 +11,7 @@ class TestNpNan:
         """
         TODO: 昔はこれでエラーになることがあった
         """
-        query = select(User).where(User.id.in_([np.nan]))
+        query = select(User).where(col(User.id).in_([np.nan]))
         actual = (await db.execute(query)).scalars().all()
 
         assert len(actual) == 0

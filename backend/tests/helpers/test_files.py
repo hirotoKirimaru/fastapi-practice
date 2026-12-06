@@ -9,8 +9,10 @@ class TestFiles:
     @classmethod
     async def create_file(cls, csv_data: str) -> AsyncGenerator:
         datafile = StringIO(csv_data)
-        df = polars.read_csv(datafile, skipinitialspace=True, dtype=str)
+        # pandas の書き方（skipinitialspace / dtype=str / to_csv）のままだったので polars の API にする。
+        # infer_schema=False で全列を文字列として読む（dtype=str 相当）
+        df = polars.read_csv(datafile, infer_schema=False)
         with tempfile.NamedTemporaryFile() as tmp:
-            df.to_csv(tmp.name, index=False)
+            df.write_csv(tmp.name)
             with open(tmp.name, "rb") as file:
                 yield file

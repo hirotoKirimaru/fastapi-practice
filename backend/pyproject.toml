@@ -27,7 +27,7 @@ api = [
     "passlib>=1.7.4",
     "tenacity>=9.1.4",
     "google-genai>=3.3.0",
-    "sentry-sdk>=2.75.0",
+    "sentry-sdk>=3.0.1",
 ]
 # Celery の worker だけが使うもの（今は共通の依存だけで足りている）
 worker = []
@@ -45,7 +45,7 @@ dev = [
     "alembic>=1.20.1",
     "allure-pytest>=2.16.2",
     "types-passlib>=1.7.7.20260211",
-    "ty>=0.0.104",
+    "ty>=1.0.0",
     "tuna>=0.5.15",
     "poethepoet>=0.49.0",
     # tests/unit/crud/test_np_nan.py が直接 import する。
@@ -89,7 +89,7 @@ packages = ["src"]
 [tool.ruff.lint]
 # pyrefly で error にしていた unannotated-return / implicit-any-parameter は ty に同じ
 # ルールが無いので、ruff の ANN で引き継ぐ。明示的な Any（ANN401）は pyrefly でも許していた。
-# 対象は ty と同じく src だけ（tests / alembic は下の per-file-ignores で外す）
+# 対象は src だけ（tests / alembic は下の per-file-ignores で外す）
 extend-select = ["ANN"]
 ignore = ["ANN401"]
 
@@ -127,7 +127,7 @@ extend-immutable-calls = [
 # (4) テスト内の同期ファイル I/O。実行時間に影響しないため許容する。
 "tests/helpers/test_aws.py" = ["ASYNC230", "DTZ005"]
 "tests/helpers/test_files.py" = ["ASYNC230"]
-# (5) 型注釈の必須化（ANN）は src だけ。tests / alembic は ty の対象でもない
+# (5) 型注釈の必須化（ANN）は src だけ。tests / alembic は fixture や引数が多く、注釈を強制しない
 "tests/**" = ["ANN"]
 "alembic/**" = ["ANN"]
 
@@ -141,7 +141,7 @@ test = { shell = "bash scripts/test.sh" }
 lint = { sequence = ["lint:ruff", "lint:format", "lint:ty" ] }
 "lint:ruff" = "ruff check . --fix"
 "lint:format" = "ruff format ."
-"lint:ty" = "ty check"  # 対象は [tool.ty.src] の include（src のみ・tests は見ない）
+"lint:ty" = "ty check"  # 対象は [tool.ty.src] の include（src と tests）
 
 # ruff check / ruff format / ty をまとめて実行する
 check = { sequence = ["check:ruff", "check:format", "check:ty"] }
@@ -156,10 +156,10 @@ pre-start = "python -m src.backend_pre_start"
 
 [tool.ty]
 # 型チェックは ty に一本化した（mypy → pyrefly + ty の 2 本立て → ty）。
-# tests には SQLModel の型付けの都合による指摘が 100 件ほど残っていて、
-# 直すとテストの読みやすさが落ちるので対象にしていない
+# tests も対象。SQLModel のカラムを比較に使うときは col() で包み（`User.id == 1` は型の上で bool になる）、
+# リレーションをローダーオプションに渡すときは tests/helpers/orm.py の rel() を通す
 [tool.ty.src]
-include = ["src"]
+include = ["src", "tests"]
 
 [tool.ty.rules]
 # pyrefly で warn にしていたもの。不要になった cast / ignore コメントは消す

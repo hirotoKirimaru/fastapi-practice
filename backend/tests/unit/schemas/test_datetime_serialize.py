@@ -112,6 +112,7 @@ class TestTimezone:
         model_1 = _TestModel3(dt="2024-12-01T02:03:04")
         dt_1 = datetime(2024, 12, 1, 2, 3, 4)
 
+        assert model_1.dt is not None
         assert model_1.dt >= dt_1
 
     async def test_04(self):
@@ -121,6 +122,7 @@ class TestTimezone:
         model_1 = _TestModel3(dt="2024-12-01T02:03:04")
         dt_1 = datetime(2024, 12, 1, 2, 3, 4, tzinfo=ZoneInfo("UTC"))
 
+        assert model_1.dt is not None
         with pytest.raises(TypeError) as e:
             model_1.dt >= dt_1
 
@@ -133,6 +135,7 @@ class TestTimezone:
         model_1 = _TestModel3(dt="2024-12-01T02:03:04Z")
         dt_1 = datetime(2024, 12, 1, 2, 3, 4, tzinfo=ZoneInfo("UTC"))
 
+        assert model_1.dt is not None
         assert model_1.dt >= dt_1
 
     async def test_06(self):
@@ -142,6 +145,7 @@ class TestTimezone:
         model_1 = _TestModel3(dt_2="2024-12-01T02:03:04")
         dt_1 = datetime(2024, 12, 1, 2, 3, 4, tzinfo=ZoneInfo("UTC"))
 
+        assert model_1.dt_2 is not None
         assert model_1.dt_2 >= dt_1
 
     async def test_07(self):
@@ -151,6 +155,7 @@ class TestTimezone:
         model_1 = _TestModel3(dt_2="2024-12-01T02:03:04Z")
         dt_1 = datetime(2024, 12, 1, 2, 3, 4, tzinfo=ZoneInfo("UTC"))
 
+        assert model_1.dt_2 is not None
         assert model_1.dt_2 >= dt_1
 
     async def test_08(self, db: AsyncSession):
@@ -161,6 +166,7 @@ class TestTimezone:
         await db.flush()
 
         # ここまではTZある
+        assert user.soft_destroyed_at is not None
         assert user.soft_destroyed_at >= dt_1
 
         db.expunge(user)
@@ -169,6 +175,7 @@ class TestTimezone:
         assert new_user
 
         # SQLAlchemyを経由したことによって欠落する
+        assert new_user.soft_destroyed_at is not None
         with pytest.raises(TypeError) as e:
             new_user.soft_destroyed_at >= dt_1
 

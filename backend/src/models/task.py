@@ -6,7 +6,7 @@ from src.models.base import Base
 class Task(Base, table=True):
     __tablename__ = "tasks"
 
-    id: int = Field(primary_key=True)
+    id: int | None = Field(default=None, primary_key=True)
     title: str = Field(max_length=1024)
 
     # done: Sequence["Done"] = Relationship(back_populates="task")
