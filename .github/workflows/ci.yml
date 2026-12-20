@@ -249,6 +249,10 @@ jobs:
 
   # prod / worker イメージがビルドできることだけを確かめる（push しない）。
   # 以前 prod ステージは存在しない image を FROM にしていて、誰も気づかないままビルドできなかった
+  #
+  # PR で backend/ とこのワークフローを触っていなければビルドを飛ばす。
+  # ジョブごと `if:` で落とすと判定用のジョブを待つ分だけ遅くなるので、ジョブは動かしてステップだけ飛ばす
+  # （ジョブは success になるので、必須チェックにしていても PR は止まらない）。main への push では常にビルドする
   build-images:
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
@@ -258,13 +262,35 @@ jobs:
         target: [prod, worker]
     steps:
       - uses: actions/checkout@v7
+        with:
+          # PR のときの HEAD は base とのマージコミット。HEAD^1（= base）との差分を取るため 2 世代だけ取る
+          fetch-depth: 2
+
+      - name: Detect backend changes
+        id: changes
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only HEAD^1 HEAD)
+          echo "${CHANGED}"
+          if echo "${CHANGED}" | grep -qE '^(backend/|\.github/workflows/ci\.yml$)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+            echo "backend/ と ci.yml に変更が無いので ${{ matrix.target }} イメージのビルドは飛ばした" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: docker/setup-buildx-action@v4
+        if: steps.changes.outputs.backend == 'true'
 
       # レイヤーを GitHub Actions のキャッシュに残す。`docker buildx build` を run で叩くと
       # キャッシュ API のトークンが渡らないので、type=gha が使える build-push-action にしている。
       # prod と worker は依存の入れ方が違う別のレイヤーになるので、scope を分ける
       - name: Build ${{ matrix.target }}
+        if: steps.changes.outputs.backend == 'true'
         uses: docker/build-push-action@v7
         with:
           context: backend
