@@ -272,7 +272,8 @@ jobs:
           target: ${{ matrix.target }}
           push: false
           cache-from: type=gha,scope=${{ matrix.target }}
-          cache-to: type=gha,scope=${{ matrix.target }},mode=max
+          # 書き出しは zstd（既定の gzip より圧縮が速い）
+          cache-to: type=gha,scope=${{ matrix.target }},mode=max,compression=zstd
 
   # Allure レポートの生成と公開。
   #
