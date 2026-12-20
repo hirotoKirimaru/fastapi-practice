@@ -72,12 +72,16 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # prod_runtime ステージから作る
 FROM prod_runtime AS prod
 
-COPY src /app/src
-
-# 非 root ユーザで実行
-RUN groupadd --system app && useradd --system --gid app --home /app app \
-    && chown -R app:app /app
+# 非 root ユーザで実行する。/app は root 所有・読み取り専用のままにする。
+# 以前は `chown -R app:app /app` で venv（約 200 パッケージ）を丸ごと書き換えており、
+# 同じ中身のレイヤーがもう 1 枚できていた（6 秒 + キャッシュ書き出しが倍）。
+# アプリは /app に書き込まない（UV_NO_SYNC=1 で uv run も venv を触らない、バイトコードはビルド時にコンパイル済み）
+# （src は prod_runtime で COPY 済みなので、ここで再度 COPY しない）
+RUN groupadd --system app && useradd --system --gid app --no-create-home --home /app app
 USER app
+# 実行時の `uv run` は $HOME/.cache/uv にキャッシュを作ろうとする。/app は書き込めないので切る
+# （UV_NO_SYNC=1 なので実行時にパッケージは入れず、キャッシュは要らない）
+ENV UV_NO_CACHE=1
 
 EXPOSE 8000
 
@@ -100,9 +104,12 @@ COPY src /app/src
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen ${UV_GROUPS}
 
-RUN groupadd --system app && useradd --system --gid app --home /app app \
-    && chown -R app:app /app
+# prod と同じく /app は root 所有のまま（chown -R で venv を複製しない）
+RUN groupadd --system app && useradd --system --gid app --no-create-home --home /app app
 USER app
+# 実行時の `uv run` は $HOME/.cache/uv にキャッシュを作ろうとする。/app は書き込めないので切る
+# （UV_NO_SYNC=1 なので実行時にパッケージは入れず、キャッシュは要らない）
+ENV UV_NO_CACHE=1
 
 # 並列数は既定で CPU コア数。WORKER_CONCURRENCY で変えられる
 CMD ["sh", "-c", "exec uv run celery -A src.worker.celery_app worker --loglevel=INFO -O fair ${WORKER_CONCURRENCY:+--concurrency=$WORKER_CONCURRENCY}"]
